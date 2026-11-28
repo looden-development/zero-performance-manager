@@ -1,0 +1,99 @@
+#!/bin/sh
+set -eu
+case "$1" in install|upgrade) ;; *) exit 0 ;; esac
+helpers=/usr/libexec/zero-performance
+if [ -e "$helpers" ] || [ -L "$helpers" ]; then
+    [ ! -L "$helpers" ] && [ -d "$helpers" ] && [ "$(stat -c %u:%g:%a "$helpers")" = 0:0:755 ] || {
+        echo "Unsafe helper directory: $helpers" >&2
+        exit 1
+    }
+fi
+unit=zpm-apply-boot-profile.service
+if [ "$1" = upgrade ]; then
+    # On the first upgrade the old prerm is still Preview 1's.
+    if [ -d /run/systemd/system ]; then
+        jobs=$(systemctl list-jobs --no-legend --no-pager "$unit")
+        state=$(systemctl show --property=ActiveState --value "$unit")
+        case "$state:$jobs" in
+            inactive:|failed:) ;;
+            *) echo "Wait for $unit to finish before upgrading." >&2; exit 1 ;;
+        esac
+    fi
+    exit 0
+fi
+
+# Decline manual installations before dpkg unpacks over a helper or activates
+# an authorization rule. Package upgrades use the separate "upgrade" action.
+for path in \
+    /usr/libexec/zero-performance/zpm-cpu-profile /usr/libexec/zero-performance/zpm-boot-config \
+    /usr/libexec/zero-performance/zpm-boot-start /usr/libexec/zero-performance/zpm-videomem \
+    /usr/bin/zero-performance-manager /usr/lib/systemd/system/"$unit" \
+    /etc/systemd/system/*.wants/"$unit" /run/systemd/system/*.wants/"$unit" \
+    /etc/systemd/system/*.requires/"$unit" /run/systemd/system/*.requires/"$unit" \
+    /etc/systemd/system/*.upholds/"$unit" /run/systemd/system/*.upholds/"$unit" \
+    /usr/share/APPLaunch/applications/zero-performance-manager.desktop \
+    /usr/share/APPLaunch/share/images/zero-performance-manager.png \
+    /usr/share/polkit-1/actions/org.zero-performance.cpu-profile.policy \
+    /usr/share/polkit-1/actions/org.zero-performance.boot-profile.policy \
+    /usr/share/polkit-1/actions/org.zero-performance.videomem.policy \
+    /etc/polkit-1/rules.d/00-zero-performance.rules /usr/share/polkit-1/rules.d/00-zero-performance.rules \
+    /etc/polkit-1/rules.d/00-zero-performance-boot.rules /usr/share/polkit-1/rules.d/00-zero-performance-boot.rules \
+    /etc/polkit-1/rules.d/00-zero-performance-videomem.rules /usr/share/polkit-1/rules.d/00-zero-performance-videomem.rules
+do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        echo "Existing ZPM integration at $path; resolve the manual installation before unpacking." >&2
+        exit 1
+    fi
+done
+
+for scope in /etc/systemd/system /run/systemd/system; do
+    path="$scope/$unit"
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        [ "$(readlink "$path")" = /dev/null ] || { echo "Existing local unit: $path" >&2; exit 1; }
+    fi
+done
+
+# Both "install" forms must establish a read-only baseline before unpacking
+# the policies. Missing or exactly disabled is the accepted boot preference.
+dir=/etc/zero-performance
+pref="$dir/boot-profile.conf"
+lock="$dir/.boot-profile.lock"
+if [ -e "$dir" ] || [ -L "$dir" ]; then
+    [ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c %u:%g:%a "$dir")" = 0:0:755 ] || {
+        echo "Inspect the retained boot preference directory before installation." >&2; exit 1
+    }
+fi
+if [ -e "$pref" ] || [ -L "$pref" ]; then
+    if [ -L "$pref" ] || [ ! -f "$pref" ] || [ "$(stat -c %u:%g:%a:%h:%s "$pref")" != 0:0:644:1:12 ] ||
+       ! printf 'v1 disabled\n' | cmp -s - "$pref"; then
+        echo "A fresh installation requires a missing or verified Disabled boot preference." >&2; exit 1
+    fi
+fi
+if [ -e "$lock" ] || [ -L "$lock" ]; then
+    [ ! -L "$lock" ] && [ -f "$lock" ] && [ "$(stat -c %u:%g:%a:%h "$lock")" = 0:0:600:1 ] || {
+        echo "Inspect the retained boot preference lock before installation." >&2; exit 1
+    }
+fi
+
+for group in zpm-tuning zpm-boot-tuning zpm-videomem; do
+    if record=$(getent group "$group"); then
+        gid=$(printf '%s\n' "$record" | cut -d: -f3)
+        # A logged-in user or APPLaunch manager can retain a removed grant.
+        # Check live credentials as well as the current account database.
+        [ -r /proc/self/status ] || exit 1
+        live_gids=$(cat /proc/[0-9]*/status 2>/dev/null | sed -n 's/^Gid://p;s/^Groups://p' |
+            tr -s '[:space:]' '\n' | sort -u)
+        [ -n "$live_gids" ] || exit 1
+        if printf '%s\n' "$live_gids" | grep -Fxq "$gid"; then
+            echo "Live sessions retain $group; refresh them before first installation." >&2
+            exit 1
+        fi
+        accounts=$(getent passwd)
+        if [ -n "${record##*:}" ] || printf '%s\n' "$accounts" | cut -d: -f4 | grep -Fxq "$gid"; then
+            echo "Existing enrollment in $group; review it before first installation." >&2
+            exit 1
+        fi
+    else
+        [ "$?" = 2 ] || exit 1
+    fi
+done

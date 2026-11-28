@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+[ "$1" = configure ] || exit 0
+
+dir=/etc/zero-performance
+if [ ! -e "$dir" ]; then mkdir -m 0755 "$dir"; fi
+[ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c %u:%g:%a "$dir")" = 0:0:755 ] || {
+    echo "Unsafe boot preference directory: $dir" >&2
+    exit 1
+}
+lock="$dir/.boot-profile.lock"
+if [ ! -e "$lock" ] && [ ! -L "$lock" ]; then
+    (umask 077; set -C; : > "$lock")
+fi
+[ ! -L "$lock" ] && [ -f "$lock" ] && [ "$(stat -c %u:%g:%a:%h "$lock")" = 0:0:600:1 ] || {
+    echo "Unsafe boot preference lock: $lock" >&2
+    exit 1
+}
+for group in zpm-tuning zpm-boot-tuning zpm-videomem; do
+    if ! getent group "$group" >/dev/null; then addgroup --system "$group"; fi
+done
+if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi

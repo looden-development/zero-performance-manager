@@ -1,0 +1,12 @@
+// No decision for other programs or actions. Never use command_line to grant access.
+polkit.addRule(function(action, subject) {
+    var helper = "/usr/libexec/zero-performance/zpm-cpu-profile";
+    if (action.id === "org.freedesktop.policykit.exec" && action.lookup("program") === helper)
+        return polkit.Result.NO;
+    if (action.id !== "org.zero-performance.cpu-profile")
+        return;
+    if (action.lookup("program") === helper && action.lookup("user") === "root" &&
+        subject.isInGroup("zpm-tuning"))
+        return polkit.Result.YES;
+    return polkit.Result.NO;
+});

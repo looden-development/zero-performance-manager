@@ -1,0 +1,12 @@
+polkit.addRule(function(action, subject) {
+    var program = action.lookup("program");
+    var helper = "/usr/libexec/zero-performance/zpm-boot-config";
+    if (action.id === "org.freedesktop.policykit.exec" &&
+        (program === helper || program === "/usr/libexec/zero-performance/zpm-boot-start"))
+        return polkit.Result.NO;
+    if (action.id !== "org.zero-performance.boot-profile") return;
+    if (program === helper && action.lookup("user") === "root" &&
+        subject.isInGroup("zpm-tuning") && subject.isInGroup("zpm-boot-tuning"))
+        return polkit.Result.YES;
+    return polkit.Result.NO;
+});

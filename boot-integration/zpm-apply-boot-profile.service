@@ -1,0 +1,15 @@
+[Unit]
+Description=Apply the enrolled Zero Performance boot profile once
+After=local-fs.target systemd-modules-load.service multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zero-performance/zpm-boot-start
+User=root
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=30s
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

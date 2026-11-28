@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Zero Performance</vendor>
+  <action id="org.zero-performance.cpu-profile">
+    <description>Apply a supported Zero Performance CPU profile</description>
+    <message>Administrative enrollment is required to change the CPU profile.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/zero-performance/zpm-cpu-profile</annotate>
+  </action>
+</policyconfig>

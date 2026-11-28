@@ -1,0 +1,141 @@
+Zero Performance Manager 0.1.0 Preview 3
+========================================
+
+Use the verified zero-performance-manager_0.1.0~preview3_arm64.deb on the
+Cardputer Zero M5Stack Debian 13 arm64 image. Before any install, upgrade,
+remove or purge, close ZPM normally, wait for all broker/helper requests to
+finish, and quiesce other writers. From an independent administrator session
+check the boot unit has no job and is inactive (or failed with its transaction
+resolved). Stop on uncertain results and follow the recovery guidance below.
+
+    sudo apt install ./zero-performance-manager_0.1.0~preview3_arm64.deb
+
+Launch from APPLaunch as the ordinary device user. A clean install leaves the
+boot service disabled, the boot preference Disabled and three empty system
+groups. Package maintenance does not enroll users, apply CPU or GPU settings,
+start the oneshot, restart the launcher or reboot. The GUI refuses root.
+Do not install over a manual trial. Reconcile unmanaged files separately.
+
+Administrator enrollment and credential checks
+----------------------------------------------
+In the intended ordinary user's login shell, select only approved grants:
+
+    account=$(id -un)
+    sudo gpasswd -a "$account" zpm-tuning        # runtime CPU
+    sudo gpasswd -a "$account" zpm-boot-tuning   # boot preference; also needs runtime
+    sudo gpasswd -a "$account" zpm-videomem      # independent VideoMem grant
+
+Group edits affect the account database. Existing processes keep their
+credentials. Close stale SSH and desktop sessions; from an independent admin
+session arrange a complete logout and fresh login for this account, including
+its systemd user manager if it lingers. Starting a child of a stale manager
+can retain the old credentials. In the fresh ordinary user's shell check:
+
+    id
+    systemctl --user list-units --type=service
+    read -r -p 'Actual APPLaunch user unit: ' launcher
+    pid=$(systemctl --user show -p MainPID --value "$launcher")
+    test "$pid" -gt 1 && ps -p "$pid" -o pid=,user=,comm= && grep -E '^(Uid|Gid|Groups):' "/proc/$pid/status"
+    getent group zpm-tuning zpm-boot-tuning zpm-videomem
+
+Compare the actual launcher GIDs with those intended. Check other processes
+of the account for lingering grants before declaring revocation complete.
+Any process of an enrolled account can invoke the applicable fixed helper.
+A CLI probe with "invalid" returning 2 reached argument validation; a denied
+probe returns 127. GUI confirmations apply to GUI requests.
+
+Saving a boot profile and enabling automatic application are separate opt-ins.
+Only when explicitly authorized for the next boot:
+
+    sudo systemctl enable zpm-apply-boot-profile.service
+
+VideoMem changes take effect after a separately approved reboot. On the tested
+OS, 16 MiB disables the camera.
+
+Recovery and administrator revocation
+-------------------------------------
+After an uncertain VideoMem save, preserve /var/lib/zpm-videomem.previous.
+Stop further writes and reboots until an administrator inspects that backup
+and /boot/firmware/config.txt. Restarting the GUI does not establish recovery.
+After uncertain CPU rollback preserve /run/zpm-cpu-profile.recovery and all
+locks. Disable boot tuning or persistently mask its service before a separately
+authorized known-default recovery boot. Verify the manufacturer policy before
+restoring access.
+
+Before revoking the issuer's boot or runtime enrollment, coordinate the
+device-wide preference, quiesce writers and keep startup disabled/masked.
+With the helper still installed, use an independent administrative session.
+Example for an account that currently has the boot grant:
+
+    read -r -p 'Actual enrolled account: ' account
+    unit=zpm-apply-boot-profile.service
+    # If enabled, disable the unit first; retain any existing mask.
+    sudo systemctl mask "$unit"     # after disabling; do not use --now
+    systemctl show "$unit" -p LoadState -p ActiveState
+    systemctl list-jobs --no-legend "$unit"
+    # Continue only when masked, inactive and without a pending job.
+    pref=/etc/zero-performance/boot-profile.conf
+    verify_disabled() {
+        sudo sh -ec '
+            p=$1
+            test ! -L "$p"
+            if test -e "$p"; then
+                test -f "$p"
+                printf "v1 disabled\n" | cmp - "$p"
+            fi
+        ' sh "$pref"
+    }
+    sudo env -u PKEXEC_UID /usr/libexec/zero-performance/zpm-boot-config disable &&
+      verify_disabled &&
+      sudo gpasswd -d "$account" zpm-boot-tuning &&
+      sudo env -u PKEXEC_UID /usr/libexec/zero-performance/zpm-boot-config disable &&
+      verify_disabled
+
+For each additional grant that should end:
+
+    sudo gpasswd -d "$account" zpm-tuning
+    sudo gpasswd -d "$account" zpm-videomem
+
+Coordinate all enrolled accounts, including primary-group assignments.
+Refresh sessions and verify APPLaunch as above. In a fresh session confirm
+denial for each revoked action. Removing a group alone leaves the saved
+issuer record intact. Re-enrollment or reuse of its UID and account name
+can make a saved preference eligible again.
+
+Upgrade, removal and fresh read-only reinstall
+---------------------------------------------
+An in-place upgrade (including apt --reinstall while still installed) keeps
+deliberate enrollment, saved boot preference, lock inode, admin masks and
+existing service enablement. An enabled unit and eligible saved profile can
+therefore apply at the next boot. Keep local GUI conffile edits at the normal
+dpkg prompt. The package checks for an in-flight boot job before upgrading.
+
+    sudo apt remove zero-performance-manager
+    # Or also remove the dpkg-managed GUI conffile:
+    sudo apt purge zero-performance-manager
+
+Removal refuses a running/pending boot operation. It drops standard boot
+enablement and removes binaries, unit, vendor policies/rules, launcher entry
+and icon. Current effective CPU policy and firmware settings remain in place.
+Remove retains /etc/zero-performance-manager.conf; purge removes it. Both
+retain group identities and memberships, administrator masks/overrides,
+the saved preference and lock under /etc/zero-performance, /run recovery
+state for the current boot, /boot/firmware/config.txt and the VideoMem backup.
+
+For a fresh read-only reinstall, do the revocation and verified boot disable
+above BEFORE removal. Confirm all three groups are empty, including primary
+and live process GIDs, and standard enablement links are absent. An existing
+administrator mask may remain. Reinstall after either remove or purge checks
+these grants and accepts only a missing or byte-exact, secure "v1 disabled"
+preference. A retained active/malformed preference or enrollment blocks
+unpacking. The package never deletes retained state to clear this check.
+
+If already removed, clean up the grants explicitly with gpasswd and refresh
+all relevant sessions. If an enabled preference was retained, keep the unit
+disabled/masked. Have the administrator inspect the file and its parent,
+exclude writers and archive the verified preference to a protected path under
+the existing configuration lock before retrying. Leave the lock inode and
+recovery backup in place. Unsafe or ambiguous files require individual
+inspection. Avoid using an older package to bypass the reinstall checks.
+
+Public maintainer: Looden Development <loodendevelopment@duck.com>.

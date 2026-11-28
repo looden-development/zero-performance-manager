@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+[ "$1" = remove ] || exit 0
+unit=zpm-apply-boot-profile.service
+
+# A normal oneshot returns to inactive. Never kill an in-flight CPU transaction.
+if [ -d /run/systemd/system ]; then
+    jobs=$(systemctl list-jobs --no-legend --no-pager "$unit")
+    state=$(systemctl show --property=ActiveState --value "$unit")
+    case "$state:$jobs" in
+        inactive:|failed:) ;;
+        *) echo "Wait for $unit to finish before removing the package." >&2; exit 1 ;;
+    esac
+fi
+
+# This unit declares only WantedBy=multi-user.target. Remove standard
+# enablement in either scope, leaving administrator masks/overrides intact.
+for scope in /etc/systemd/system /run/systemd/system; do
+    link="$scope/multi-user.target.wants/$unit"
+    if [ -L "$link" ] && [ "$(readlink -f "$link")" = "/usr/lib/systemd/system/$unit" ]; then
+        rm -- "$link"
+    fi
+done

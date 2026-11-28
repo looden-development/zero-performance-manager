@@ -1,0 +1,26 @@
+Zero Performance Manager
+Upstream developer and maintainer: Looden Development <loodendevelopment@duck.com>
+Project: https://github.com/looden-development/zero-performance-manager
+
+Original ZPM code, documentation and packaging contributions:
+Copyright (c) 2026 Looden Development. MIT. See LICENSE alongside this file.
+
+Inherited Cardputer Zero template and derived code/build infrastructure:
+Copyright (c) 2026 M5Stack CardputerZero Community; individual files also
+credit 2026 M5Stack Technology CO LTD, SPDX-License-Identifier: MIT.
+The template grant and disclaimer are reproduced in LICENSES/M5Stack-Template.txt.
+
+Components incorporated in the native GUI carry their own terms:
+LVGL Kft (MIT), LICENSES/LVGL.txt
+Matthew Conte (BSD-3-Clause), LICENSES/TLSF.txt
+Gaëtan Renaudeau (MIT), LICENSES/Bezier.txt
+Marco Paland (MIT), LICENSES/printf.txt
+ChaN (TJpgDec), LICENSES/TJpgDec.txt
+Victor Zverovich and fmt contributors (MIT with exception), LICENSES/fmt.rst
+Montserrat Project Authors (OFL-1.1), src/view/fonts/OFL.txt
+Fonticons, Inc. (font glyphs under OFL-1.1), LICENSES/Font-Awesome-Free.txt
+
+The installed launcher icon is AI-generated project artwork, as confirmed
+by the project owner. Its 80 px sibling is a source-only test fixture.
+The desktop shell images and vendor BSP are external inputs.
+For component details and FreeType attribution see THIRD_PARTY.md.
