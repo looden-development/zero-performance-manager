@@ -1,8 +1,46 @@
 # Zero Performance Manager
 
-Zero Performance Manager is a keyboard-driven system monitor and tuning utility for the **M5Stack Cardputer Zero**. It shows what the CPU, memory and battery are doing on the native 320 × 170 display. You can use every monitoring page without granting permission to change the device.
+**Monitor. Tune. Optimize.**
 
-Looden Development tested the ARM64 application on the Raspberry Pi Compute Module 0 (512 MiB), with the original M5Stack Debian 13.7 image, kernel 6.18.39+rpt-rpi-v8 and APPLaunch. The desktop SDL build provides a hardware simulator. The Preview 3 Debian package targets this device and OS.
+Zero Performance Manager (ZPM) is a lightweight, keyboard-driven system monitoring and performance management utility for the **M5Stack Cardputer Zero**. Its native 320 × 170 interface provides:
+
+- CPU, RAM, swap and temperature monitoring.
+- Five CPU profiles, with optional persistent boot preferences and no overclocking.
+- VideoMem allocation management (16–128 MiB).
+- Battery telemetry, energy history and estimated runtime or charging time.
+- Light and dark themes, with no additional permissions needed for monitoring.
+
+[Download Preview 3](https://github.com/looden-development/zero-performance-manager/releases/tag/v0.1.0-preview3) · [Quick installation](#install-a-local-debian-package) · [Keyboard controls](#using-the-application) · [Administrator guide](docs/README.Debian) · [Security and recovery](SECURITY.md)
+
+**Supported device:** Cardputer Zero (Raspberry Pi Compute Module 0, 512 MiB), original M5Stack Debian 13.7 ARM64 image, kernel 6.18.39+rpt-rpi-v8 and APPLaunch. The desktop SDL build provides a hardware simulator. Other devices and OS versions have not been qualified.
+
+## Install a local Debian package
+
+You can install the [Preview 3 ARM64 Debian package](https://github.com/looden-development/zero-performance-manager/releases/download/v0.1.0-preview3/zero-performance-manager_0.1.0.preview3_arm64.deb) directly from GitHub Releases. No Git checkout or compilation is required.
+
+Before installing, upgrading or removing ZPM, close any running instance, let broker/helper requests finish and quiesce other writers. For an existing installation, ensure the boot service is inactive with no pending job (resolve any failed transaction first). Reconcile any unmanaged development trial separately. See the [administrator guide](docs/README.Debian) for the complete maintenance procedure.
+
+On the supported Cardputer Zero, check that `dpkg --print-architecture` reports `arm64`. In your chosen download directory, run:
+
+```bash
+deb=zero-performance-manager_0.1.0.preview3_arm64.deb
+curl --fail --location --output "$deb" \
+  "https://github.com/looden-development/zero-performance-manager/releases/download/v0.1.0-preview3/zero-performance-manager_0.1.0.preview3_arm64.deb" &&
+printf '%s  %s\n' \
+  '578eba73da5f1b8984dfb62b3bacf7eac459be4a6ddf67987fe746ef852b5337' "$deb" |
+  sha256sum --check --strict - &&
+  apt -s install "./$deb"
+```
+
+Continue only if the checksum reports `OK` and the APT simulation shows the expected installation or upgrade without unrelated package changes. If either check fails, stop and investigate. In the same directory:
+
+```bash
+sudo apt install --no-remove ./zero-performance-manager_0.1.0.preview3_arm64.deb
+```
+
+GitHub uses a dot instead of the tilde in the downloadable filename. The internal Debian version remains `0.1.0~preview3`; no rename is necessary when verifying with the explicit digest above. The release's `SHA256SUMS` uses the original filenames.
+
+Open **Zero Performance Manager** from APPLaunch as the ordinary user. A fresh installation is read-only: the boot service stays disabled and no tuning permissions are granted automatically. Package maintenance does not apply settings, restart APPLaunch or reboot.
 
 ![Monitor showing four CPU cores, temperature, memory and one minute of history in the dark theme](screenshots/monitor-dark.png)
 ![The same Monitor fixture in the light theme](screenshots/monitor-light.png)
@@ -59,18 +97,6 @@ Runtime uses reported SOC, full capacity and a minute of continuous discharge at
 ![Native gauge charge-time estimate in the light theme](screenshots/charging-light.png)
 
 These native UI captures use test readings.
-
-## Install a local Debian package
-
-On the supported ARM64 device, obtain the approved release asset and compare its SHA-256 with the published digest before installing. Use the ARM64 package and the matching SHA256SUMS supplied with the release. In their download directory:
-
-```bash
-deb=zero-performance-manager_0.1.0~preview3_arm64.deb
-grep -F "  $deb" SHA256SUMS | sha256sum --check - &&
-  sudo apt install "./$deb"
-```
-
-Start **Zero Performance Manager** from APPLaunch as the ordinary user. Installing over an unmanaged development trial requires separate reconciliation. Before any package maintenance, close ZPM, let helper requests finish and check for a pending or running boot job. Resolve any inspection warning first.
 
 ## Explicit authorization
 
@@ -147,7 +173,17 @@ Both leave administrator-managed groups, memberships, preference, locks, firmwar
 
 ## Resource use on hardware
 
-On the VideoMem page with Balanced and 128 MiB GPU memory, one physical idle run measured **1.000% mean CPU** and **1.200% peak** of one logical core, **10,524 KiB RSS**, **7,584 KiB PSS** and **0 KiB application swap**. Measurement followed 15 seconds of settling and used twelve five-second intervals, excluding the initial snapshot. This describes that page, configuration and measurement window.
+Physical idle measurements of the **installed Preview 3** on the VideoMem page, with the Balanced CPU profile and 128 MiB GPU memory:
+
+| Metric | Result |
+|---|---:|
+| Mean idle CPU (one logical core = 100%) | 1.017% |
+| Peak CPU | 1.200% |
+| RSS | 10,084 KiB (9.85 MiB) |
+| PSS | 7,658 KiB (7.48 MiB) |
+| Application swap | 0 KiB |
+
+Measurement followed 15 seconds of settling and used twelve five-second intervals, excluding the initial snapshot. These results describe that page, configuration and measurement window; other workloads can differ.
 
 ## Build from source
 
